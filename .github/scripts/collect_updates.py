@@ -5,7 +5,7 @@ Source of truth for the artifact/output shapes: change producers
 (`github.yaml`, "Write update metadata") and this script together.
 
 Per-leg meta (`*-meta.json`): name, workdir, mode, changed, published, alias,
-digest, versions, image, ghcr_image, tip_sha.
+digest (Docker Hub manifest), ghcr_digest, versions, image, ghcr_image, tip_sha.
 
 `collect_updates.py body` renders the release body once the final state commit
 is known (env STATE_SHA).
@@ -68,18 +68,23 @@ def release_body(metas: list, combined_tag: str, state_sha: str = "") -> str:
     lines = [f"Automated release for `{combined_tag}`.", ""]
     lines.append(
         "The image tags move: they are rebuilt and re-pushed when the base image or a "
-        "dependency changes. The digest identifies an exact build."
+        "dependency changes. The digest identifies an exact build; manifest digests "
+        "can differ between docker.io and ghcr.io for the same image (same config), "
+        "so roll back by the digest of the registry you pull from."
     )
     lines.append("")
     for meta in metas:
         lines.append(f"### {meta['workdir']}")
         lines.append(f"- tag: `{meta.get('alias', '')}`")
-        if meta.get("digest"):
-            lines.append(f"- digest: `{meta['digest']}`")
-        if meta.get("image"):
-            lines.append(f"- docker.io: `{meta['image']}`")
-        if meta.get("ghcr_image"):
-            lines.append(f"- ghcr.io: `{meta['ghcr_image']}`")
+        for label, ref_key, digest_key in (
+            ("docker.io", "image", "digest"),
+            ("ghcr.io", "ghcr_image", "ghcr_digest"),
+        ):
+            if meta.get(ref_key):
+                line = f"- {label}: `{meta[ref_key]}`"
+                if meta.get(digest_key):
+                    line += f" digest `{meta[digest_key]}`"
+                lines.append(line)
         versions = meta.get("versions") or {}
         if versions:
             lines.append("- versions:")
