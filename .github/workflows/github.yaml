@@ -368,10 +368,14 @@ jobs:
         if: env.PUBLISH == 'true'
       - run: docker images
         if: env.PUBLISH == 'true'
-      - name: Read image digest
+      - name: Read image digests
         run: |
+          # Manifest digests may differ per registry (each push may carry differently
+          # compressed base-layer blobs); the image config digest is the same.
           digest="$(docker buildx imagetools inspect "$IMAGE" --format '{{.Manifest.Digest}}')"
+          ghcr_digest="$(docker buildx imagetools inspect "$GHCR_IMAGE" --format '{{.Manifest.Digest}}')"
           echo "DIGEST=${digest}" >> "$GITHUB_ENV"
+          echo "GHCR_DIGEST=${ghcr_digest}" >> "$GITHUB_ENV"
       - name: Stage and package repository changes
         if: env.CHANGED == 'true'
         run: |
@@ -392,6 +396,7 @@ jobs:
             "published": "${PUBLISH}",
             "alias": "${TAG}",
             "digest": "${DIGEST}",
+            "ghcr_digest": "${GHCR_DIGEST}",
             "versions": ${VERSIONS},
             "image": "${IMAGE}",
             "ghcr_image": "${GHCR_IMAGE}",

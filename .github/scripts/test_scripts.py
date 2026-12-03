@@ -347,6 +347,9 @@ class CollectUpdatesTests(unittest.TestCase):
             "published": published,
             "tip_sha": tip,
             "digest": "sha256:1",
+            "ghcr_digest": "sha256:2",
+            "image": "o/r:1",
+            "ghcr_image": "ghcr.io/o/r:1",
             "versions": {"X_VERSION": "1", "BASE": "b"},
         }
 
@@ -390,7 +393,14 @@ class CollectUpdatesTests(unittest.TestCase):
         self.assertEqual(one, cu.release_body(metas, "1", "deadbeef"))
         self.assertIn("<!-- cicd-state-sha: deadbeef -->", one)
         self.assertIn("X_VERSION: `1`", one)
-        self.assertIn("sha256:1", one)
+        self.assertIn("- docker.io: `o/r:1` digest `sha256:1`", one)
+        self.assertIn("- ghcr.io: `ghcr.io/o/r:1` digest `sha256:2`", one)
+
+    def test_body_without_ghcr_digest_omits_it(self):
+        meta = self.meta(".", "1")
+        del meta["ghcr_digest"]
+        body = cu.release_body([meta], "1", "x")
+        self.assertIn("- ghcr.io: `ghcr.io/o/r:1`\n", body)
 
     def test_differing_tip_sha_is_error(self):
         metas = [
